@@ -154,23 +154,9 @@ async function seedDatabase() {
       console.log(`  • Linked ${matchingReportObjectIds.length} reports to Incident ${incId} (reportCount: ${matchingReportObjectIds.length})`);
     }
 
-    // 7. Seed Demo Administrator User (USR-014)
-    const bcrypt = require('bcryptjs');
-    const adminPasswordHash = await bcrypt.hash('Admin@123456', 12);
-    await User.findOneAndUpdate(
-      { customId: 'USR-014' },
-      {
-        $set: {
-          customId: 'USR-014',
-          name: 'Demo Admin',
-          role: 'admin',
-          email: 'admin@oceanhazard.gov',
-          password: adminPasswordHash
-        }
-      },
-      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
-    );
-    console.log('  ✓ Demo Admin user (USR-014) seeded.');
+    // 7. Note: Admin accounts are no longer seeded with hardcoded credentials.
+    // Use `node scripts/initSuperAdmin.js` with SUPER_ADMIN_EMAIL & SUPER_ADMIN_PASSWORD env vars.
+    console.log('  • Skipping hardcoded demo admin seed (use scripts/initSuperAdmin.js).');
 
     // 8. Verification Checks
     console.log('\n====================================================');

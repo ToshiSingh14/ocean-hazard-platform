@@ -4,6 +4,7 @@ const { clusterReport } = require('../services/incidentClusterService');
 const { findDuplicateReport } = require('../services/duplicateDetection');
 const { analyzeText } = require('../services/nlpService');
 const { reverseGeocodeServer } = require('../utils/geoCoder');
+const { logAuditEvent } = require('../services/auditService');
 
 async function getReports(req, res, next) {
   try {
@@ -249,6 +250,15 @@ async function updateReport(req, res, next) {
       });
     }
 
+    await logAuditEvent({
+      action: 'REPORT_UPDATED',
+      req,
+      targetType: 'Report',
+      targetId: report.customId || report._id.toString(),
+      status: 'success',
+      details: { updatedFields: Object.keys(req.body || {}), status: report.status }
+    });
+
     res.json({ success: true, data: report });
   } catch (error) {
     next(error);
@@ -270,6 +280,14 @@ async function deleteReport(req, res, next) {
         message: 'Report not found'
       });
     }
+
+    await logAuditEvent({
+      action: 'REPORT_DELETED',
+      req,
+      targetType: 'Report',
+      targetId: report.customId || report._id.toString(),
+      status: 'success'
+    });
 
     res.json({ success: true, message: 'Report deleted successfully' });
   } catch (error) {

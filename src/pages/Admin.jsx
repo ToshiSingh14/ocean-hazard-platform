@@ -7,6 +7,8 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import EmptyState from '../components/EmptyState';
 import MergeIncidentsModal from '../components/MergeIncidentsModal';
 import SplitIncidentModal from '../components/SplitIncidentModal';
+import AdminSecurityPanel from '../components/AdminSecurityPanel';
+import AdminAccountSettings from '../components/AdminAccountSettings';
 import { useAuth } from '../context/AuthContext';
 import {
   ShieldCheck,
@@ -25,6 +27,7 @@ import {
 
 export const Admin = ({ role }) => {
   const { isAdmin, setIsLoginModalOpen, user } = useAuth();
+  const [activeTab, setActiveTab] = useState('moderation'); // moderation | settings | audit
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -155,6 +158,51 @@ export const Admin = ({ role }) => {
         </div>
       </div>
 
+      {/* Admin Console Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+        <button
+          onClick={() => setActiveTab('moderation')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+            activeTab === 'moderation'
+              ? 'bg-amber-500 text-slate-950'
+              : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800'
+          }`}
+        >
+          Incident Moderation
+        </button>
+        <button
+          onClick={() => setActiveTab('settings')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+            activeTab === 'settings'
+              ? 'bg-amber-500 text-slate-950'
+              : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800'
+          }`}
+        >
+          Account Settings
+        </button>
+        <button
+          onClick={() => setActiveTab('audit')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+            activeTab === 'audit'
+              ? 'bg-amber-500 text-slate-950'
+              : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800'
+          }`}
+        >
+          Security Audit Logs
+        </button>
+      </div>
+
+      {activeTab === 'settings' && (
+        <AdminAccountSettings
+          onMessage={(msg) => setActionMsg(msg)}
+          onError={(errMsg) => setError(errMsg)}
+        />
+      )}
+
+      {activeTab === 'audit' && (
+        <AdminSecurityPanel onError={(errMsg) => setError(errMsg)} />
+      )}
+
       {/* Global Alerts / Banners */}
       {actionMsg && (
         <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-800/80 text-emerald-300 text-xs flex items-center justify-between animate-in fade-in">
@@ -181,7 +229,7 @@ export const Admin = ({ role }) => {
       )}
 
       {/* Queue Content */}
-      {loading && incidents.length === 0 ? (
+      {activeTab === 'moderation' && (loading && incidents.length === 0 ? (
         <SkeletonLoader count={4} type="table" />
       ) : (
         <div className="space-y-6">
@@ -331,7 +379,7 @@ export const Admin = ({ role }) => {
             </div>
           </div>
         </div>
-      )}
+      ))}
 
       {/* Merge Incidents Modal */}
       <MergeIncidentsModal

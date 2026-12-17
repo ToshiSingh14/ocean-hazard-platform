@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Incident = require('../models/Incident');
 const { mergeIncidentsLogic, splitIncidentLogic } = require('../services/incidentClusterService');
+const { logAuditEvent } = require('../services/auditService');
 
 async function getIncidents(req, res, next) {
   try {
@@ -78,6 +79,14 @@ async function getIncidentById(req, res, next) {
 async function createIncident(req, res, next) {
   try {
     const incident = await Incident.create(req.body);
+    await logAuditEvent({
+      action: 'INCIDENT_CREATED',
+      req,
+      targetType: 'Incident',
+      targetId: incident.customId || incident._id.toString(),
+      status: 'success',
+      details: { hazardType: incident.hazardType, severity: incident.severity }
+    });
     res.status(201).json({ success: true, data: incident });
   } catch (error) {
     next(error);
@@ -104,6 +113,15 @@ async function updateIncident(req, res, next) {
       });
     }
 
+    await logAuditEvent({
+      action: 'INCIDENT_UPDATED',
+      req,
+      targetType: 'Incident',
+      targetId: incident.customId || incident._id.toString(),
+      status: 'success',
+      details: { updatedFields: Object.keys(req.body || {}), verificationStatus: incident.verificationStatus, status: incident.status }
+    });
+
     res.json({ success: true, data: incident });
   } catch (error) {
     next(error);
@@ -126,6 +144,14 @@ async function deleteIncident(req, res, next) {
       });
     }
 
+    await logAuditEvent({
+      action: 'INCIDENT_DELETED',
+      req,
+      targetType: 'Incident',
+      targetId: incident.customId || incident._id.toString(),
+      status: 'success'
+    });
+
     res.json({ success: true, message: 'Incident deleted successfully' });
   } catch (error) {
     next(error);
@@ -139,6 +165,15 @@ async function mergeIncidents(req, res, next) {
       primaryIncidentId,
       secondaryIncidentIds,
       resolutionNote
+    });
+
+    await logAuditEvent({
+      action: 'INCIDENT_MERGED',
+      req,
+      targetType: 'Incident',
+      targetId: result.primaryIncident.customId,
+      status: 'success',
+      details: { mergedCount: result.mergedCount, secondaryIncidentIds }
     });
 
     res.status(200).json({
@@ -162,6 +197,15 @@ async function splitIncident(req, res, next) {
       reportIdsToExtract,
       newIncidentLocationName,
       newHazardType
+    });
+
+    await logAuditEvent({
+      action: 'INCIDENT_SPLIT',
+      req,
+      targetType: 'Incident',
+      targetId: result.newIncident.customId,
+      status: 'success',
+      details: { sourceIncidentId, extractedCount: result.extractedCount }
     });
 
     res.status(200).json({

@@ -16,7 +16,8 @@ import {
   Filter,
   Calendar,
   Zap,
-  Activity
+  Activity,
+  Download
 } from 'lucide-react';
 import {
   BarChart,
@@ -118,6 +119,35 @@ export const AnalyticsDashboard = () => {
     };
   });
 
+  const handleExportCsv = () => {
+    if (!data) return;
+    const rows = [
+      ['Section', 'Metric / Category', 'Value'],
+      ['Totals', 'Total Ingested Reports', data?.totals?.reports ?? 0],
+      ['Totals', 'Active Threat Incidents', data?.totals?.incidents ?? 0],
+      ['Totals', 'High Severity Incidents', data?.totals?.highSeverity ?? 0],
+      ...hazardChartData.map((item) => ['Hazard Breakdown', item.name, item.count]),
+      ...severityChartData.map((item) => ['Severity Distribution', item.severity, `${item.count} (${item.percentage}%)`]),
+      ...regionChartData.map((item) => ['Regional Distribution', `"${String(item.fullRegion).replace(/"/g, '""')}"`, item.count ?? item.incidents ?? 0]),
+      ...(hotspots || []).map((h) => [
+        'Top Hotspots',
+        `"${String(h.location?.name || h.locationName || h.id).replace(/"/g, '""')}"`,
+        `${h.reportCount ?? 0} reports (${h.maxSeverity || h.severity || 'unknown'})`
+      ])
+    ];
+
+    const csvContent = rows.map((row) => row.join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `aquapulse-analytics-${hazardFilter}-${timeFilter}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner & Filter Controls */}
@@ -164,6 +194,15 @@ export const AnalyticsDashboard = () => {
               <option value="30d">Last 30 Days</option>
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-300 border border-cyan-800/80 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </button>
         </div>
       </div>
 

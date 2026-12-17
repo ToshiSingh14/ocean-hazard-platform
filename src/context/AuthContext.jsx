@@ -1,112 +1,104 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { loginAdmin, getAuthProfile } from '../api/authApi';
+import { loginAdmin, logoutAdmin, getAuthProfile } from '../api/authApi';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => localStorage.getItem('ocean_admin_token') || null);
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('ocean_admin_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [role, setRole] = useState(() => {
-    // If user has a valid stored token and role is admin, default to admin, otherwise citizen
-    const saved = localStorage.getItem('ocean_admin_user');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.role === 'admin') return 'admin';
-      } catch {
-        // ignore
-      }
-    }
-    return 'citizen';
-  });
+  const [user, setUser] = useState(null);
+  const [authStage, setAuthStage] = useState('credentials'); // credentials | reset_password
+  const [role, setRole] = useState('citizen');
   const [loading, setLoading] = useState(false);
+  const [initializing, setInitializing] = useState(true);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
-  // Synchronize token and user into localStorage
+  // Clean up any legacy localStorage tokens from earlier versions
   useEffect(() => {
-    if (token) {
-      localStorage.setItem('ocean_admin_token', token);
-    } else {
-      localStorage.removeItem('ocean_admin_token');
-    }
-  }, [token]);
-
-  useEffect(() => {
-    if (user) {
-      localStorage.setItem('ocean_admin_user', JSON.stringify(user));
-    } else {
-      localStorage.removeItem('ocean_admin_user');
-    }
-  }, [user]);
+    localStorage.removeItem('ocean_admin_token');
+    localStorage.removeItem('ocean_admin_user');
+  }, []);
 
   // Listen to 401 unauthorized events from Axios client
   useEffect(() => {
     const handleUnauthorized = () => {
-      setToken(null);
       setUser(null);
+      setAuthStage('credentials');
       setRole('citizen');
     };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
   }, []);
 
-  // Check existing token on initial load
+  // Restore active server-side session from HttpOnly cookie on initial load
   useEffect(() => {
-    if (token && !user) {
-      getAuthProfile()
-        .then((fetchedUser) => {
+    let mounted = true;
+    getAuthProfile()
+      .then((payload) => {
+        if (!mounted) return;
+        const fetchedUser = payload?.user;
+        if (fetchedUser && fetchedUser.role === 'admin') {
           setUser(fetchedUser);
-          if (fetchedUser.role === 'admin') {
-            setRole('admin');
-          }
-        })
-        .catch(() => {
-          setToken(null);
+          setRole('admin');
+        } else {
           setUser(null);
           setRole('citizen');
-        });
-    }
-  }, [token, user]);
+        }
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setUser(null);
+        setRole('citizen');
+      })
+      .finally(() => {
+        if (mounted) setInitializing(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const login = async (email, password) => {
     setLoading(true);
     try {
       const data = await loginAdmin(email, password);
-      const authToken = data.token;
       const authUser = data.user;
-      setToken(authToken);
       setUser(authUser);
-      if (authUser.role === 'admin') {
-        setRole('admin');
-      }
+      setRole('admin');
+      setAuthStage('credentials');
       setIsLoginModalOpen(false);
       return { success: true, user: authUser };
     } catch (err) {
-      return { success: false, error: err.message || 'Login failed' };
+      return { success: false, error: err.message || 'Authentication failed' };
     } finally {
       setLoading(false);
     }
   };
 
-  const logout = () => {
-    setToken(null);
+  const openRecoveryModal = () => {
+    setAuthStage('reset_password');
+    setIsLoginModalOpen(true);
+  };
+
+  const closeLoginModal = () => {
+    setIsLoginModalOpen(false);
+    setAuthStage('credentials');
+  };
+
+  const logout = async () => {
+    await logoutAdmin();
     setUser(null);
+    setAuthStage('credentials');
     setRole('citizen');
   };
 
+  const isAdmin = Boolean(user && user.role === 'admin' && user.isActive !== false);
+
   const toggleRole = (targetRole) => {
     if (targetRole === 'admin') {
-      if (user && user.role === 'admin' && token) {
+      if (isAdmin) {
         setRole('admin');
       } else {
-        // Prompt for admin credentials if not logged in as admin
+        setAuthStage('credentials');
         setIsLoginModalOpen(true);
       }
     } else {
@@ -117,17 +109,21 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider
       value={{
-        token,
         user,
         role,
         loading,
-        isAuthenticated: !!token && !!user,
-        isAdmin: user?.role === 'admin' && !!token,
+        initializing,
+        authStage,
+        setAuthStage,
+        isAuthenticated: isAdmin,
+        isAdmin,
         login,
         logout,
         setRole: toggleRole,
         isLoginModalOpen,
-        setIsLoginModalOpen
+        setIsLoginModalOpen,
+        openRecoveryModal,
+        closeLoginModal
       }}
     >
       {children}

@@ -44,11 +44,14 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for backend (port 5000) and frontend (port 5173)
+# Enable CORS (configure CORS_ORIGINS as comma-separated URLs in production)
+raw_origins = os.environ.get("CORS_ORIGINS", "*")
+allowed_origins = [o.strip() for o in raw_origins.split(",") if o.strip()] or ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=allowed_origins,
+    allow_credentials="*" not in allowed_origins,
     allow_methods=["*"],
     allow_headers=["*"]
 )
